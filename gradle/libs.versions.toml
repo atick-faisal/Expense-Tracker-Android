@@ -73,6 +73,7 @@ androidchartVersion = "5.3.2"
 # ... SDK-CONFIG ...
 minSdk = "24"
 compileSdk = "37"
+compileSdkMinor = "1"
 targetSdk = "37"
 
 
