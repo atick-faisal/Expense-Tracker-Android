@@ -18,6 +18,7 @@ class ApplicationConventionPlugin : Plugin<Project> {
             val minSdkVersion = libs.findVersion("minSdk").get().toString().toInt()
             val targetSdkVersion = libs.findVersion("targetSdk").get().toString().toInt()
             val compileSdkVersion = libs.findVersion("compileSdk").get().toString().toInt()
+            val compileSdkMinorVersion = libs.findVersion("compileSdkMinor").get().toString().toInt()
 
             with(pluginManager) {
                 apply("com.android.application")
@@ -29,6 +30,7 @@ class ApplicationConventionPlugin : Plugin<Project> {
 
             extensions.configure<ApplicationExtension> {
                 compileSdk = compileSdkVersion
+                compileSdkMinor = compileSdkMinorVersion
 
                 defaultConfig {
                     minSdk = minSdkVersion

@@ -15,6 +15,7 @@ class UiLibraryConventionPlugin : Plugin<Project> {
             val javaVersion = libs.findVersion("java").get().toString()
             val minSdkVersion = libs.findVersion("minSdk").get().toString().toInt()
             val compileSdkVersion = libs.findVersion("compileSdk").get().toString().toInt()
+            val compileSdkMinorVersion = libs.findVersion("compileSdkMinor").get().toString().toInt()
 
             with(pluginManager) {
                 apply("com.android.library")
@@ -25,6 +26,7 @@ class UiLibraryConventionPlugin : Plugin<Project> {
 
             extensions.configure<LibraryExtension> {
                 compileSdk = compileSdkVersion
+                compileSdkMinor = compileSdkMinorVersion
 
                 defaultConfig {
                     minSdk = minSdkVersion
