@@ -1,7 +1,7 @@
 ---
 slug: gemini-resilience
 title: Gemini resilience
-status: in-progress
+status: shipped
 created: 2026-12-27
 ---
 
