@@ -24,6 +24,7 @@ import com.google.firebase.ai.type.HarmBlockThreshold
 import com.google.firebase.ai.type.HarmCategory
 import com.google.firebase.ai.type.SafetySetting
 import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import dev.atick.gemini.models.AiCurrencyType
 import dev.atick.gemini.models.AiExpenseCategory
@@ -134,9 +135,10 @@ constructor(
     /**
      * Creates the model that answers chat messages.
      *
+     * @param systemInstruction The instruction that applies to the whole chat.
      * @return The [GenerativeModel] for chat.
      */
-    suspend fun createChatModel(): GenerativeModel {
+    suspend fun createChatModel(systemInstruction: String): GenerativeModel {
         return Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
                 modelName = modelNameProvider.getModelName(),
@@ -160,6 +162,7 @@ constructor(
                         HarmBlockThreshold.MEDIUM_AND_ABOVE,
                     ),
                 ),
+                systemInstruction = content { text(systemInstruction) },
             )
     }
 }

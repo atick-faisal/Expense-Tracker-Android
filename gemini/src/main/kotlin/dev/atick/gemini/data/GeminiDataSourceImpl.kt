@@ -19,6 +19,7 @@ package dev.atick.gemini.data
 import com.google.firebase.ai.Chat
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.FirebaseAIException
+import com.google.firebase.ai.type.GenerateContentResponse
 import dev.atick.core.di.IoDispatcher
 import dev.atick.gemini.models.AiChatMessage
 import dev.atick.gemini.models.AiExpense
@@ -59,15 +60,15 @@ constructor(
      */
     override suspend fun initializeChat(messages: List<AiChatMessage>, context: String) {
         withContext(ioDispatcher) {
-            val chatHistory = messages.toGeminiContents()
-            chat = modelFactory.createChatModel().startChat(chatHistory)
-            chat.sendMessage(
-                "For the rest of the conversation, try use the provided context below to answer." +
+            // A system instruction is sent along with each message, so it costs no extra request
+            val systemInstruction =
+                "For the rest of the conversation, try to use the provided context below to answer" +
                     " queries. If not enough information is available in the context, try to" +
                     " provide helpful suggestion if possible. Keep the response concise" +
                     " and reply in plain text. Do not format the output." +
-                    "\n\nContext: \n $context",
-            )
+                    "\n\nContext: \n $context"
+            chat = modelFactory.createChatModel(systemInstruction)
+                .startChat(messages.toGeminiContents())
         }
     }
 
@@ -79,8 +80,7 @@ constructor(
      */
     override suspend fun sendChatMessage(message: String): String {
         return withContext(ioDispatcher) {
-            chat.sendMessage(message).text?.trim()
-                ?: throw IllegalStateException("Something went wrong with the chat AI.")
+            requestText { chat.sendMessage(message) }
         }
     }
 
@@ -102,13 +102,23 @@ constructor(
      */
     override suspend fun getExpenseFromSMS(aiSMS: AiSMS): AiExpense {
         return withContext(ioDispatcher) {
-            val response =
-                try {
-                    expensesModel.generateContent(aiSMS.getTextSMS()).text?.trim()
-                } catch (e: FirebaseAIException) {
-                    throw e.toGeminiException()
-                } ?: throw GeminiException.Serialization("Gemini returned an empty response.")
+            val response = requestText { expensesModel.generateContent(aiSMS.getTextSMS()) }
             ExpenseParser.parseExpense(response)
         }
+    }
+
+    /**
+     * Sends a request to Gemini and gets the text of the response.
+     *
+     * @param request The request to send.
+     * @return The trimmed text of the response.
+     * @throws GeminiException If the request fails or the response has no text.
+     */
+    private suspend fun requestText(request: suspend () -> GenerateContentResponse): String {
+        return try {
+            request().text?.trim()
+        } catch (e: FirebaseAIException) {
+            throw e.toGeminiException()
+        } ?: throw GeminiException.Serialization("Gemini returned an empty response.")
     }
 }

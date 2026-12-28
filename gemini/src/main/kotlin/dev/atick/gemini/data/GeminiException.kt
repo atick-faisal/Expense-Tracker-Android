@@ -71,9 +71,11 @@ sealed class GeminiException(message: String? = null, cause: Throwable? = null) 
     /**
      * Represents an exception that occurs when the user location is unsupported.
      *
+     * @param message The message to display for the exception.
      * @param cause The cause of the exception.
      */
-    class UnsupportedUserLocation(cause: Throwable? = null) : GeminiException(cause = cause)
+    class UnsupportedUserLocation(message: String, cause: Throwable? = null) :
+        GeminiException(message, cause)
 
     /**
      * Represents an exception that occurs due to an invalid state.
@@ -183,6 +185,7 @@ fun Throwable.toGeminiException(): GeminiException {
                 is InvalidAPIKeyException -> GeminiException.InvalidAPIKey(message ?: "")
                 is PromptBlockedException -> GeminiException.PromptBlocked(message ?: "", cause)
                 is UnsupportedUserLocationException -> GeminiException.UnsupportedUserLocation(
+                    message ?: "",
                     cause,
                 )
                 is InvalidStateException -> GeminiException.InvalidState(message ?: "", cause)
