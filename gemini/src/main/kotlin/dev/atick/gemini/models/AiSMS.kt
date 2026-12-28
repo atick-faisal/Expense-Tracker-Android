@@ -17,6 +17,7 @@
 package dev.atick.gemini.models
 
 import android.icu.text.SimpleDateFormat
+import dev.atick.gemini.utils.AccountNumberMasker
 import java.util.Date
 import java.util.Locale
 
@@ -32,14 +33,15 @@ data class AiSMS(
     val date: Long,
 ) {
     /**
-     * Function to get the text of the SMS.
-     * @return The text of the SMS.
+     * Function to get the text of the SMS, with card and account numbers masked.
+     * @return The text of the SMS, safe to send to a cloud model.
      */
     fun getTextSMS(): String {
         val dateObject = Date(date)
         val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault())
         val formattedDate = dateFormat.format(dateObject)
+        val maskedBody = AccountNumberMasker.mask(body)
 
-        return "Sender: $address\nBody: $body\nDate: $formattedDate"
+        return "Sender: $address\nBody: $maskedBody\nDate: $formattedDate"
     }
 }
