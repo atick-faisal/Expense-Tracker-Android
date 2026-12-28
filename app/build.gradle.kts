@@ -132,4 +132,8 @@ dependencies {
 
     // ... MPAndroidChart
     implementation(libs.androidchart)
+
+    // ... Testing
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
