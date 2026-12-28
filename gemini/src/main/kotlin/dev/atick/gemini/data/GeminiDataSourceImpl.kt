@@ -97,7 +97,7 @@ constructor(
                     expensesModel.generateContent(aiSMS.getTextSMS()).text?.trim()
                 } catch (e: FirebaseAIException) {
                     throw e.toGeminiException()
-                } ?: throw IllegalStateException("Something went wrong with the expenses AI.")
+                } ?: throw GeminiException.Serialization("Gemini returned an empty response.")
             ExpenseParser.parseExpense(response)
         }
     }

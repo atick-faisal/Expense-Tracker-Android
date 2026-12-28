@@ -29,6 +29,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.atick.compose.repository.expenses.ExpensesRepository
 import dev.atick.core.di.IoDispatcher
+import dev.atick.gemini.data.GeminiException
+import dev.atick.gemini.data.GeminiException.FailureKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -73,19 +76,39 @@ constructor(
     }
 
     /**
+     * Shows the sync notification, or continues without it if Android does not allow it.
+     *
+     * WorkManager does not expedite retries, so they usually start in the background, where
+     * Android 12+ blocks foreground services. That must not fail the sync.
+     * See https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
+     *
+     * @param foregroundInfo The foreground information to show.
+     */
+    private suspend fun trySetForeground(foregroundInfo: ForegroundInfo) {
+        try {
+            setForeground(foregroundInfo)
+        } catch (e: CancellationException) {
+            // Also an IllegalStateException, but it means the work was stopped
+            throw e
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "SyncWorker: Running without a foreground service")
+        }
+    }
+
+    /**
      * Executes the work to sync expenses from SMS.
-     * @return The result of the work.
+     * @return The result of the work. It is a retry if Gemini is unavailable.
      */
     @RequiresPermission(android.Manifest.permission.READ_SMS)
     override suspend fun doWork(): Result {
         return withContext(ioDispatcher) {
             try {
-                setForeground(getForegroundInfo())
+                trySetForeground(getForegroundInfo())
                 expensesRepository.syncExpensesFromSms()
                     .flowOn(ioDispatcher)
                     .collect { progress ->
                         Timber.d("SyncWorker: Progress: $progress")
-                        setForeground(
+                        trySetForeground(
                             foregroundInfo =
                             getForegroundInfo(
                                 total = progress.total,
@@ -94,6 +117,11 @@ constructor(
                         )
                     }
                 Result.success()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: GeminiException) {
+                Timber.w("SyncWorker: Stopped by ${e::class.simpleName}")
+                if (e.failureKind == FailureKind.UNAVAILABLE) Result.retry() else Result.failure()
             } catch (e: Exception) {
                 e.printStackTrace()
                 Result.failure()

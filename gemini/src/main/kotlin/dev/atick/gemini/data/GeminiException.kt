@@ -27,6 +27,7 @@ import com.google.firebase.ai.type.SerializationException
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.UnsupportedUserLocationException
 import kotlinx.coroutines.TimeoutCancellationException
+import java.io.IOException
 
 /**
  * A sealed class that represents the exceptions that can occur during a Gemini AI operation.
@@ -109,12 +110,63 @@ sealed class GeminiException(message: String? = null, cause: Throwable? = null) 
     class QuotaExceeded(message: String, cause: Throwable? = null) : GeminiException(message, cause)
 
     /**
+     * Represents an exception that occurs when the connection to Gemini fails.
+     *
+     * @param message The message to display for the exception.
+     * @param cause The cause of the exception.
+     */
+    class Network(message: String, cause: Throwable? = null) : GeminiException(message, cause)
+
+    /**
      * Represents an exception that occurs when the error is unknown.
      *
      * @param message The message to display for the exception.
      * @param cause The cause of the exception.
      */
     class Unknown(message: String, cause: Throwable? = null) : GeminiException(message, cause)
+
+    /**
+     * What the caller should do about this exception.
+     */
+    val failureKind: FailureKind
+        get() = when (this) {
+            is QuotaExceeded,
+            is Server,
+            is RequestTimeout,
+            is Network,
+            -> FailureKind.UNAVAILABLE
+
+            is PromptBlocked,
+            is ResponseStopped,
+            is Serialization,
+            -> FailureKind.UNPROCESSABLE
+
+            is InvalidAPIKey,
+            is UnsupportedUserLocation,
+            is InvalidState,
+            is Unknown,
+            -> FailureKind.SETUP
+        }
+
+    /**
+     * Groups the exceptions by how to recover from them.
+     */
+    enum class FailureKind {
+        /**
+         * Gemini cannot be used right now. The same request may work later.
+         */
+        UNAVAILABLE,
+
+        /**
+         * Gemini cannot handle this one request. Other requests are not affected.
+         */
+        UNPROCESSABLE,
+
+        /**
+         * The app or project is not set up correctly, so waiting will not help.
+         */
+        SETUP,
+    }
 }
 
 /**
@@ -137,7 +189,12 @@ fun Throwable.toGeminiException(): GeminiException {
                 is ResponseStoppedException -> GeminiException.ResponseStopped(message ?: "", cause)
                 is RequestTimeoutException -> GeminiException.RequestTimeout(message ?: "", cause)
                 is QuotaExceededException -> GeminiException.QuotaExceeded(message ?: "", cause)
-                else -> GeminiException.Unknown(message ?: "Unknown error occurred", cause)
+                // The SDK has no type for a lost connection. It wraps the IOException instead
+                else -> if (cause is IOException) {
+                    GeminiException.Network(message ?: "", cause)
+                } else {
+                    GeminiException.Unknown(message ?: "Unknown error occurred", cause)
+                }
             }
 
         is TimeoutCancellationException ->
