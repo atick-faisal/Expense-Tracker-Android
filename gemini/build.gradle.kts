@@ -40,4 +40,8 @@ dependencies {
     // ... Firebase AI
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.ai)
+
+    // ... Testing
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

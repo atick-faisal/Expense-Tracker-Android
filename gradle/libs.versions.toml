@@ -70,6 +70,9 @@ workVersion = "2.12.0"
 # ... MPAndroidChart ...
 androidchartVersion = "5.3.2"
 
+# ... TESTING ...
+junit = "4.13.2"
+
 # ... SDK-CONFIG ...
 minSdk = "24"
 compileSdk = "37"
@@ -196,6 +199,10 @@ androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version
 
 # ... MPAndroidChart ...
 androidchart = { module = "com.github.AppDevNext:AndroidChart", version.ref = "androidchartVersion" }
+
+# ... TESTING ...
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 
 # ... DOKKA PLUGINS ...
 dokka-android-plugin = { module = "org.jetbrains.dokka:android-documentation-plugin", version.ref = "dokka" }
