@@ -39,6 +39,14 @@ import javax.inject.Qualifier
 import javax.inject.Singleton
 
 /**
+ * Model used for both SMS extraction and chat.
+ *
+ * Use a stable model here: Google can shut down preview models within weeks.
+ * See https://firebase.google.com/docs/ai-logic/models
+ */
+private const val DEFAULT_MODEL_NAME = "gemini-3.5-flash-lite"
+
+/**
  * Annotation class for the chat model.
  */
 @Qualifier
@@ -69,7 +77,7 @@ object GeminiModule {
     fun provideGeminiClient(): GenerativeModel {
         return Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
-                modelName = "gemini-3.1-flash-lite-preview",
+                modelName = DEFAULT_MODEL_NAME,
                 generationConfig =
                 generationConfig {
                     temperature = 0.15f
@@ -159,7 +167,7 @@ object GeminiModule {
     fun provideChatModel(): GenerativeModel {
         return Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
-                modelName = "gemini-3.1-flash-lite-preview",
+                modelName = DEFAULT_MODEL_NAME,
                 generationConfig =
                 generationConfig {
                     temperature = 0.15f
