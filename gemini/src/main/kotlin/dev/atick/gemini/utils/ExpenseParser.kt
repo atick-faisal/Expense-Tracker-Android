@@ -16,6 +16,7 @@
 
 package dev.atick.gemini.utils
 
+import dev.atick.gemini.data.GeminiException
 import dev.atick.gemini.models.AiExpense
 import kotlinx.serialization.json.Json
 
@@ -35,8 +36,15 @@ object ExpenseParser {
      *
      * @param jsonString The JSON string to parse.
      * @return The parsed [AiExpense] object.
+     * @throws GeminiException.Serialization If the string is not a valid expense.
      */
     fun parseExpense(jsonString: String): AiExpense {
-        return json.decodeFromString<AiExpense>(jsonString)
+        return try {
+            json.decodeFromString<AiExpense>(jsonString)
+        } catch (e: IllegalArgumentException) {
+            // Covers both exceptions that decodeFromString throws: SerializationException is
+            // a subclass of IllegalArgumentException
+            throw GeminiException.Serialization("Gemini did not return a valid expense.", e)
+        }
     }
 }

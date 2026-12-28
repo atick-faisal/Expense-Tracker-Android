@@ -75,3 +75,8 @@ plugins:
   - tags
 
 copyright: Copyright &copy; 2023 Atick Faisal
+
+# Planning files, not published documentation
+exclude_docs: |
+  /features/
+  /goal.md

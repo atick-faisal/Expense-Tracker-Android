@@ -28,6 +28,7 @@ import dev.atick.core.utils.getMonthInfoAt
 import dev.atick.core.utils.suspendRunCatching
 import dev.atick.gemini.data.GeminiDataSource
 import dev.atick.gemini.data.GeminiException
+import dev.atick.gemini.data.GeminiException.FailureKind
 import dev.atick.gemini.data.GeminiRateLimiter
 import dev.atick.gemini.models.AiSMS
 import dev.atick.sms.data.SMSDataSource
@@ -172,6 +173,8 @@ constructor(
 
             Timber.d("Found $totalSms SMSes")
 
+            geminiDataSource.initializeExtraction()
+
             for ((i, sms) in smsList.withIndex()) {
                 Timber.d("SMS $i$: $sms")
 
@@ -228,16 +231,20 @@ constructor(
     /**
      * Processes the SMS to extract the expense information.
      *
+     * Skips an SMS that Gemini cannot process. When Gemini itself is unavailable, throws instead,
+     * so the sync stops here. The next sync starts after the newest saved expense, so moving on
+     * would lose this SMS.
+     *
      * @param sms The SMS to be processed.
+     * @throws GeminiException If Gemini is unavailable or not set up correctly.
      */
     private suspend fun processSms(sms: SMSMessage) {
-        var isSuccess = false
-        var retryAttempts = 0
+        var failedAttempts = 0
 
-        // Needed for 15 requests/min quota limit
-        geminiRateLimiter.checkAndDelay()
+        while (true) {
+            // Needed for 15 requests/min quota limit. Retries use up quota too
+            geminiRateLimiter.checkAndDelay()
 
-        while (!isSuccess && retryAttempts < GeminiRateLimiter.MAX_RETRIES) {
             try {
                 val expense =
                     geminiDataSource.getExpenseFromSMS(
@@ -263,36 +270,29 @@ constructor(
                     ),
                 )
 
-                isSuccess = true
-                retryAttempts = 0 // Reset retry counter on success
+                return
             } catch (e: GeminiException) {
-                when (e) {
-                    // Retryable errors
-                    is GeminiException.QuotaExceeded,
-                    is GeminiException.Server,
-                    is GeminiException.RequestTimeout,
-                    is GeminiException.ResponseStopped,
-                    -> {
+                when (e.failureKind) {
+                    FailureKind.UNAVAILABLE -> {
+                        failedAttempts++
+                        if (failedAttempts >= GeminiRateLimiter.MAX_RETRIES) throw e
+
                         val backoffDelay =
                             GeminiRateLimiter.BASE_DELAY_BETWEEN_REQUESTS *
-                                (1 shl retryAttempts)
+                                (1 shl (failedAttempts - 1))
                         Timber.w(
-                            "Retryable error (${e::class.simpleName}), attempt " +
-                                "$retryAttempts after ${backoffDelay}ms: ${e.message}",
+                            "Gemini unavailable (${e::class.simpleName}), attempt " +
+                                "$failedAttempts, retrying in ${backoffDelay}ms: ${e.message}",
                         )
                         delay(backoffDelay)
-                        retryAttempts++
-                        continue
                     }
 
-                    // Non-retryable errors - throw immediately
-                    is GeminiException.InvalidAPIKey,
-                    is GeminiException.PromptBlocked,
-                    is GeminiException.UnsupportedUserLocation,
-                    is GeminiException.InvalidState,
-                    is GeminiException.Serialization,
-                    is GeminiException.Unknown,
-                    -> throw e
+                    FailureKind.UNPROCESSABLE -> {
+                        Timber.w("Skipping SMS: ${e::class.simpleName}")
+                        return
+                    }
+
+                    FailureKind.SETUP -> throw e
                 }
             }
         }

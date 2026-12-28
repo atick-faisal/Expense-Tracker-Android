@@ -41,6 +41,12 @@ interface GeminiDataSource {
     suspend fun sendChatMessage(message: String): String
 
     /**
+     * Prepares to extract expenses. Call this once at the start of each sync, before
+     * [getExpenseFromSMS], so the sync uses the current model name.
+     */
+    suspend fun initializeExtraction()
+
+    /**
      * Gets an expense from the given SMS.
      *
      * @param aiSMS The SMS to get the expense from.

@@ -44,6 +44,8 @@ interface GeminiRateLimiter {
 
     /**
      * Checks if the rate limit has been reached and delays the request if necessary.
+     *
+     * Call this once before every request to Gemini, including retries.
      */
     suspend fun checkAndDelay()
 }

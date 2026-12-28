@@ -161,6 +161,26 @@ These rules implement several security features:
 > Always test your security rules thoroughly using the Firebase Console Rules Playground before
 > deploying to production.
 
+## Changing the Gemini Model
+
+SMS extraction and chat use the same Gemini model. Its name comes from Firebase Remote Config, so
+when Google retires a model you can switch to another one without releasing the app.
+
+1. Pick a stable model from the
+   [supported models list](https://firebase.google.com/docs/ai-logic/models). Avoid preview models,
+   because Google can shut them down within weeks.
+2. In Firebase Console, open "Remote Config".
+3. Add a parameter named exactly `model_name` with type String, or edit it if it already exists.
+4. Set its value to the model name, for example `gemini-3.5-flash-lite`.
+5. Publish the changes.
+
+Phones can take up to 12 hours to pick up a new value. If the app cannot fetch it, it uses the last
+name it fetched. If it has never fetched one, it uses `DEFAULT_MODEL_NAME` in `ModelNameProvider.kt`.
+
+> [!NOTE]
+> Update `DEFAULT_MODEL_NAME` in the next release too, so that new installs still work when the
+> fetch fails.
+
 ## Additional Setup
 
 1. **Test Your Configuration**:
