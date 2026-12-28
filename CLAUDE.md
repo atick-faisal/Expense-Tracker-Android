@@ -33,7 +33,6 @@ Run `just` with no arguments to see every recipe. The ones you will need most:
   Firebase AI, configured by `app/google-services.json`.
 - Most of `docs/` describes the Jetpack-Compose-Starter template this app came
   from, not this app.
-- There are no tests yet, so `just verify` does not prove behaviour.
 
 ## Planning
 
