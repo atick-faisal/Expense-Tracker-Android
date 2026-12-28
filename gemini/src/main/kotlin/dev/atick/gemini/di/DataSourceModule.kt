@@ -22,10 +22,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.atick.gemini.data.GeminiDataSource
 import dev.atick.gemini.data.GeminiDataSourceImpl
+import dev.atick.gemini.data.ModelNameDataSource
+import dev.atick.gemini.data.ModelNameDataSourceImpl
 import javax.inject.Singleton
 
 /**
- * Dagger module that provides the binding for the [GeminiDataSource] interface.
+ * Dagger module that provides the bindings for the [GeminiDataSource] and [ModelNameDataSource]
+ * interfaces.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -39,4 +42,14 @@ abstract class DataSourceModule {
     @Binds
     @Singleton
     abstract fun bindGeminiDataSource(dataSource: GeminiDataSourceImpl): GeminiDataSource
+
+    /**
+     * Binds the [ModelNameDataSourceImpl] implementation to the [ModelNameDataSource] interface.
+     *
+     * @param dataSource The implementation of [ModelNameDataSource] to be bound.
+     * @return The [ModelNameDataSource] interface.
+     */
+    @Binds
+    @Singleton
+    abstract fun bindModelNameDataSource(dataSource: ModelNameDataSourceImpl): ModelNameDataSource
 }

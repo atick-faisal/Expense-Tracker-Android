@@ -20,8 +20,6 @@ import com.google.firebase.ai.Chat
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.FirebaseAIException
 import dev.atick.core.di.IoDispatcher
-import dev.atick.gemini.di.ChatModel
-import dev.atick.gemini.di.ExpensesModel
 import dev.atick.gemini.models.AiChatMessage
 import dev.atick.gemini.models.AiExpense
 import dev.atick.gemini.models.AiSMS
@@ -32,24 +30,26 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Implementation of [GeminiDataSource] that uses the provided [GenerativeModel]s to interact with
- * the Gemini AI.
+ * Implementation of [GeminiDataSource] that uses [GenerativeModel]s to interact with the Gemini AI.
  *
- * @param chatModel The chat model to use.
- * @param expensesModel The expenses model to use.
+ * @param modelFactory The factory that creates a model for each sync or chat.
  * @param ioDispatcher The [CoroutineDispatcher] to use for IO operations.
  */
 class GeminiDataSourceImpl
 @Inject
 constructor(
-    @ChatModel private val chatModel: GenerativeModel,
-    @ExpensesModel private val expensesModel: GenerativeModel,
+    private val modelFactory: GeminiModelFactory,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : GeminiDataSource {
     /**
      * The chat instance to use for the chat AI.
      */
     private lateinit var chat: Chat
+
+    /**
+     * The model to use for the current sync.
+     */
+    private lateinit var expensesModel: GenerativeModel
 
     /**
      * Initializes the chat with the given messages and context.
@@ -60,7 +60,7 @@ constructor(
     override suspend fun initializeChat(messages: List<AiChatMessage>, context: String) {
         withContext(ioDispatcher) {
             val chatHistory = messages.toGeminiContents()
-            chat = chatModel.startChat(chatHistory)
+            chat = modelFactory.createChatModel().startChat(chatHistory)
             chat.sendMessage(
                 "For the rest of the conversation, try use the provided context below to answer." +
                     " queries. If not enough information is available in the context, try to" +
@@ -81,6 +81,16 @@ constructor(
         return withContext(ioDispatcher) {
             chat.sendMessage(message).text?.trim()
                 ?: throw IllegalStateException("Something went wrong with the chat AI.")
+        }
+    }
+
+    /**
+     * Prepares to extract expenses. Call this once at the start of each sync, before
+     * [getExpenseFromSMS], so the sync uses the current model name.
+     */
+    override suspend fun initializeExtraction() {
+        withContext(ioDispatcher) {
+            expensesModel = modelFactory.createExpensesModel()
         }
     }
 

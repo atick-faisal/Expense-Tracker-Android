@@ -61,6 +61,15 @@ class ExpensesRepositoryImplTest {
     }
 
     @Test
+    fun `prepares Gemini once for each sync`() = runTest {
+        repository.syncExpensesFromSms().collect()
+        assertEquals(1, gemini.initializations)
+
+        repository.syncExpensesFromSms().collect()
+        assertEquals(2, gemini.initializations)
+    }
+
+    @Test
     fun `stops at the failed SMS when Gemini stays unavailable`() = runTest {
         listOf(
             GeminiException.QuotaExceeded("test"),
@@ -133,8 +142,14 @@ class ExpensesRepositoryImplTest {
 private class FakeGeminiDataSource : GeminiDataSource by unused() {
     val failures = mutableMapOf<String, List<GeminiException>>()
     val requests = mutableListOf<String>()
+    var initializations = 0
+
+    override suspend fun initializeExtraction() {
+        initializations++
+    }
 
     override suspend fun getExpenseFromSMS(aiSMS: AiSMS): AiExpense {
+        check(initializations > 0) { "initializeExtraction was not called" }
         val earlierRequests = requests.count { it == aiSMS.body }
         requests += aiSMS.body
         failures[aiSMS.body]?.getOrNull(earlierRequests)?.let { throw it }

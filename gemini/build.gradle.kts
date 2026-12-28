@@ -37,9 +37,10 @@ secrets {
 dependencies {
     implementation(project(":core:android"))
 
-    // ... Firebase AI
+    // ... Firebase AI and Remote Config
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.ai)
+    implementation(libs.firebase.config)
 
     // ... Testing
     testImplementation(libs.junit)

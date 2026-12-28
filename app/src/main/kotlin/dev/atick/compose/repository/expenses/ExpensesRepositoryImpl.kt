@@ -173,6 +173,8 @@ constructor(
 
             Timber.d("Found $totalSms SMSes")
 
+            geminiDataSource.initializeExtraction()
+
             for ((i, sms) in smsList.withIndex()) {
                 Timber.d("SMS $i$: $sms")
 
