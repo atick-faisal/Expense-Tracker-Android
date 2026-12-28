@@ -17,39 +17,45 @@
 package dev.atick.gemini.data
 
 import kotlinx.coroutines.delay
-import javax.inject.Inject
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Implementation of [GeminiRateLimiter] that uses a sliding window algorithm to rate limit requests.
  *
- * @constructor Creates a [GeminiRateLimiterImpl] instance.
+ * @param now Returns the current time in milliseconds.
  */
-class GeminiRateLimiterImpl
-@Inject
-constructor() : GeminiRateLimiter {
+class GeminiRateLimiterImpl(
+    private val now: () -> Long = System::currentTimeMillis,
+) : GeminiRateLimiter {
     /**
      * List of request timestamps.
      */
     private val requestTimestamps = mutableListOf<Long>()
 
     /**
+     * Sync and chat share this limiter. Holding the lock during the wait makes them take turns, so
+     * two callers cannot use the same free slot.
+     */
+    private val mutex = Mutex()
+
+    /**
      * Checks if the rate limit has been reached and delays the request if necessary.
      */
     override suspend fun checkAndDelay() {
-        val currentTime = System.currentTimeMillis()
+        mutex.withLock {
+            val currentTime = now()
 
-        // Remove old timestamps outside the window
-        requestTimestamps.removeAll { it < currentTime - GeminiRateLimiter.WINDOW_MS }
+            // Remove old timestamps outside the window
+            requestTimestamps.removeAll { it <= currentTime - GeminiRateLimiter.WINDOW_MS }
 
-        if (requestTimestamps.size >= GeminiRateLimiter.MAX_REQUESTS) {
-            // Calculate required delay based on oldest request
-            val oldestTimestamp = requestTimestamps.first()
-            val delayNeeded = (GeminiRateLimiter.WINDOW_MS - (currentTime - oldestTimestamp))
-            if (delayNeeded > 0) {
-                delay(delayNeeded)
+            if (requestTimestamps.size >= GeminiRateLimiter.MAX_REQUESTS) {
+                // Wait until the oldest request leaves the window
+                delay(requestTimestamps.first() + GeminiRateLimiter.WINDOW_MS - currentTime)
             }
-        }
 
-        requestTimestamps.add(currentTime)
+            // Read the time again, because the request is sent after the wait
+            requestTimestamps.add(now())
+        }
     }
 }

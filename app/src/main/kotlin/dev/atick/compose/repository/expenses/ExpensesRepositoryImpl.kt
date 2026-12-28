@@ -241,10 +241,10 @@ constructor(
     private suspend fun processSms(sms: SMSMessage) {
         var failedAttempts = 0
 
-        // Needed for 15 requests/min quota limit
-        geminiRateLimiter.checkAndDelay()
-
         while (true) {
+            // Needed for 15 requests/min quota limit. Retries use up quota too
+            geminiRateLimiter.checkAndDelay()
+
             try {
                 val expense =
                     geminiDataSource.getExpenseFromSMS(

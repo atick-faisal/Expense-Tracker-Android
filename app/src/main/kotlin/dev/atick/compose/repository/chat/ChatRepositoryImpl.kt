@@ -21,6 +21,7 @@ import dev.atick.compose.data.chat.asUiMessages
 import dev.atick.core.utils.MonthInfo
 import dev.atick.core.utils.suspendRunCatching
 import dev.atick.gemini.data.GeminiDataSource
+import dev.atick.gemini.data.GeminiRateLimiter
 import dev.atick.gemini.models.AiChatMessage
 import dev.atick.gemini.models.AiChatSender
 import dev.atick.storage.room.data.AnalysisDataSource
@@ -43,6 +44,7 @@ import javax.inject.Inject
  * @param budgetDataSource The data source for budget data.
  * @param chatDataSource The data source for chat data.
  * @param geminiDataSource The data source for Gemini chat data.
+ * @param geminiRateLimiter The rate limiter for Gemini API requests, shared with the SMS sync.
  */
 class ChatRepositoryImpl
 @Inject
@@ -52,6 +54,7 @@ constructor(
     private val budgetDataSource: BudgetDataSource,
     private val chatDataSource: ChatDataSource,
     private val geminiDataSource: GeminiDataSource,
+    private val geminiRateLimiter: GeminiRateLimiter,
 ) : ChatRepository {
     /**
      * Gets all the messages.
@@ -101,6 +104,7 @@ constructor(
                     isFromUser = true,
                 ),
             )
+            geminiRateLimiter.checkAndDelay()
             val response = geminiDataSource.sendChatMessage(message)
             chatDataSource.insertMessage(ChatEntity(text = response, isFromUser = false))
         }
