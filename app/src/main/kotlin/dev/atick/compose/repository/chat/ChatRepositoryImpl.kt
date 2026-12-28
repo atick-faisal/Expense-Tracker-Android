@@ -77,7 +77,8 @@ constructor(
         historyDepth: Int,
     ): Result<Unit> {
         return suspendRunCatching {
-            val chatHistory = chatDataSource.getRecentMessages(historyDepth)
+            // The query returns the newest message first, but Gemini reads the history in order
+            val chatHistory = chatDataSource.getRecentMessages(historyDepth).reversed()
             val chatContext = createChatContext(monthInfo)
             val aiChatHistory =
                 chatHistory.map { chat ->

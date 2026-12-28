@@ -17,11 +17,20 @@
 package dev.atick.compose.repository.chat
 
 import dev.atick.compose.repository.unused
+import dev.atick.core.utils.MonthInfo
 import dev.atick.gemini.data.GeminiDataSource
 import dev.atick.gemini.data.GeminiException
 import dev.atick.gemini.data.GeminiRateLimiter
+import dev.atick.gemini.models.AiChatMessage
+import dev.atick.gemini.models.AiChatSender
+import dev.atick.storage.room.data.AnalysisDataSource
+import dev.atick.storage.room.data.BudgetDataSource
 import dev.atick.storage.room.data.ChatDataSource
+import dev.atick.storage.room.data.ExpenseDataSource
 import dev.atick.storage.room.models.ChatEntity
+import dev.atick.storage.room.models.ExpenseAnalysis
+import dev.atick.storage.room.models.ExpenseEntity
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -29,17 +38,37 @@ import org.junit.Test
 class ChatRepositoryImplTest {
     private val events = mutableListOf<String>()
     private var failure: GeminiException? = null
+    private var newestFirst = emptyList<ChatEntity>()
+    private var sentHistory = emptyList<AiChatMessage>()
 
     private val repository = ChatRepositoryImpl(
-        expenseDataSource = unused(),
-        analysisDataSource = unused(),
-        budgetDataSource = unused(),
+        expenseDataSource = object : ExpenseDataSource by unused() {
+            override fun getRecurringExpenses() = flowOf(emptyList<ExpenseEntity>())
+        },
+        analysisDataSource = object : AnalysisDataSource by unused() {
+            override fun getTotalSpending(startDate: Long, endDate: Long) = flowOf(0.0)
+
+            override fun getCategoryAnalyses(startDate: Long, endDate: Long, topN: Int) =
+                flowOf(emptyList<ExpenseAnalysis>())
+
+            override fun getMerchantAnalyses(startDate: Long, endDate: Long, topN: Int) =
+                flowOf(emptyList<ExpenseAnalysis>())
+        },
+        budgetDataSource = object : BudgetDataSource by unused() {
+            override fun getBudgetForMonth(month: Long) = flowOf(null)
+        },
         chatDataSource = object : ChatDataSource by unused() {
+            override suspend fun getRecentMessages(limit: Int) = newestFirst
+
             override suspend fun insertMessage(chatEntity: ChatEntity) {
                 events += "save ${chatEntity.text}"
             }
         },
         geminiDataSource = object : GeminiDataSource by unused() {
+            override suspend fun initializeChat(messages: List<AiChatMessage>, context: String) {
+                sentHistory = messages
+            }
+
             override suspend fun sendChatMessage(message: String): String {
                 events += "request"
                 failure?.let { throw it }
@@ -52,6 +81,24 @@ class ChatRepositoryImplTest {
             }
         },
     )
+
+    @Test
+    fun `sends the history to Gemini oldest first`() = runTest {
+        newestFirst = listOf(
+            ChatEntity(text = "answer", isFromUser = false, timestamp = 2),
+            ChatEntity(text = "question", isFromUser = true, timestamp = 1),
+        )
+
+        repository.initializeChat(MonthInfo("", 0, 0, 0), historyDepth = 2).getOrThrow()
+
+        assertEquals(
+            listOf(
+                AiChatMessage("question", AiChatSender.USER),
+                AiChatMessage("answer", AiChatSender.MODEL),
+            ),
+            sentHistory,
+        )
+    }
 
     @Test
     fun `shows the question, then waits for the rate limit before the request`() = runTest {
