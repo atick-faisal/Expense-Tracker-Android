@@ -16,6 +16,7 @@
 
 package dev.atick.compose.repository.expenses
 
+import dev.atick.compose.repository.unused
 import dev.atick.gemini.data.GeminiDataSource
 import dev.atick.gemini.data.GeminiException
 import dev.atick.gemini.data.GeminiRateLimiter
@@ -36,16 +37,18 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.lang.reflect.Proxy
 
 class ExpensesRepositoryImplTest {
     private val gemini = FakeGeminiDataSource()
     private val expenses = FakeExpenseDataSource()
+    private var countedRequests = 0
 
     private val repository = ExpensesRepositoryImpl(
         geminiDataSource = gemini,
         geminiRateLimiter = object : GeminiRateLimiter {
-            override suspend fun checkAndDelay() = Unit
+            override suspend fun checkAndDelay() {
+                countedRequests++
+            }
         },
         smsDataSource = FakeSMSDataSource(listOf(sms("first"), sms("second"), sms("third"))),
         expenseDataSource = expenses,
@@ -96,6 +99,17 @@ class ExpensesRepositoryImplTest {
         repository.syncExpensesFromSms().collect()
 
         assertEquals(listOf("first", "second", "third"), expenses.savedMerchants)
+    }
+
+    @Test
+    fun `counts every retry against the rate limit`() = runTest {
+        gemini.failures["second"] =
+            List(GeminiRateLimiter.MAX_RETRIES - 1) { GeminiException.QuotaExceeded("test") }
+
+        repository.syncExpensesFromSms().collect()
+
+        assertEquals(listOf("first", "second", "second", "second", "third"), gemini.requests)
+        assertEquals(gemini.requests.size, countedRequests)
     }
 
     @Test
@@ -187,11 +201,3 @@ private class FakeSMSDataSource(private val messages: List<SMSMessage>) : SMSDat
 private class FakeBudgetDataSource : BudgetDataSource by unused() {
     override fun getBudgetForMonth(month: Long): Flow<BudgetEntity?> = flowOf(null)
 }
-
-/**
- * Stands in for the parts of an interface that a sync should never call. Any call fails the test.
- */
-private inline fun <reified T : Any> unused(): T = Proxy.newProxyInstance(
-    T::class.java.classLoader,
-    arrayOf(T::class.java),
-) { _, method, _ -> error("Unexpected call to ${T::class.simpleName}.${method.name}") } as T
